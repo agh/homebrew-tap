@@ -1,5 +1,5 @@
+require "cgi/escape"
 require "openssl"
-require "rexml/document"
 
 # Muse offers its DMG without signing in only through its Sparkle appcast, as a
 # signed fbcdn.net URL that expires within days, which is why homebrew/cask
@@ -34,25 +34,28 @@ class MuseAppcastDownloadStrategy < CurlDownloadStrategy
 
   private
 
+  # `brew install` can't load rexml, an optional gem in Homebrew's audit and
+  # livecheck groups, so the appcast's flat items are read with patterns.
   def enclosure
     @enclosure ||= begin
       result = curl_output("--fail", "--location", url)
       raise CurlDownloadStrategyError.new(url, result.stderr.strip) unless result.success?
 
-      newest = REXML::XPath.match(REXML::Document.new(result.stdout), "//item")
-                           .reject { |item| item.elements["sparkle:channel"] }
-                           .filter_map do |item|
-                             file = item.elements["enclosure"]
-                             next if file.nil? || file.attributes["url"].to_s.empty?
+      newest = result.stdout.scan(%r{<item\b.*?</item>}m).filter_map do |item|
+        next if item.include?("<sparkle:channel")
 
-                             build = item.elements["sparkle:version"]&.text || file.attributes["sparkle:version"]
-                             [build.to_i, file]
-                           end
-                           .max_by(&:first)
+        tag = item[/<enclosure\b[^>]*>/m].to_s
+        attributes = tag.scan(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/).to_h do |name, double, single|
+          [name, CGI.unescapeHTML(double || single)]
+        end
+        next if attributes["url"].to_s.empty?
+
+        build = item[%r{<sparkle:version>\s*(\d+)\s*</sparkle:version>}, 1] || attributes["sparkle:version"]
+        [build.to_i, attributes]
+      end.max_by(&:first)
       raise CurlDownloadStrategyError.new(url, "the appcast offers no download") if newest.nil?
 
-      file = newest.last
-      { url: file.attributes["url"], signature: file.attributes["sparkle:edSignature"].to_s }
+      { url: newest.last.fetch("url"), signature: newest.last["sparkle:edSignature"].to_s }
     end
   end
 
