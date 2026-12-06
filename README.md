@@ -31,6 +31,7 @@ pass `--greedy`.
 |------|-------------|
 | `insta360-wave-controller` | Insta360's desktop app for its Wave speakerphones; runs Insta360's installer and updates itself ([insta360.com](https://www.insta360.com/download/insta360-wave)) |
 | `lg-switch` | LG's monitor controls and screen layouts. LG's installer also adds fonts, helpers in `/usr/local/switch`, a launch agent and a login item, which the cask's uninstall removes ([lg.com](https://www.lg.com/us/support/monitors)) |
+| `muse` | Meta's AI assistant, which updates itself. Homebrew disabled its own `muse` cask because the download URL is signed and expires; this one downloads the newest release from Muse's appcast and checks it against Muse's Sparkle signing key. Install it as `agh/tap/muse`, since plain `muse` names Homebrew's disabled cask ([muse.ai](https://muse.ai/)) |
 
 Work Louder's Input configurator, formerly `input` here, is in Homebrew as
 `work-louder-input`.
